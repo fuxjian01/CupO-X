@@ -261,7 +261,7 @@ class _PanLibraryPageState extends State<PanLibraryPage> {
                   _crumbs.map((e) => e.$2).join(' / '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: CupoTheme.textStyle(
+                  style: TextStyle(
                     color: CupoTheme.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -290,7 +290,7 @@ class _PanLibraryPageState extends State<PanLibraryPage> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
                 _message,
-                style: CupoTheme.textStyle(color: CupoTheme.textMuted, fontSize: 12),
+                style: TextStyle(color: CupoTheme.textMuted, fontSize: 12),
               ),
             ),
           if (_loading)
@@ -347,7 +347,7 @@ class _PanLibraryPageState extends State<PanLibraryPage> {
       return Center(
         child: Text(
           '这个目录里没有内容',
-          style: CupoTheme.textStyle(color: CupoTheme.textMuted, fontSize: 13),
+          style: TextStyle(color: CupoTheme.textMuted, fontSize: 13),
         ),
       );
     }
@@ -419,7 +419,7 @@ class _PanLibraryPageState extends State<PanLibraryPage> {
             title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: CupoTheme.textStyle(color: CupoTheme.textPrimary, fontSize: 12),
+            style: TextStyle(color: CupoTheme.textPrimary, fontSize: 12),
           ),
         ],
       ),
