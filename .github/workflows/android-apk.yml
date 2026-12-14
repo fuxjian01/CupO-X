@@ -119,8 +119,9 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          INPUT_ABI: ${{ inputs.abi }}
-          INPUT_MODE: ${{ inputs.build_mode }}
+          # push 触发时 inputs 为空，回退到默认值（arm64 release）
+          INPUT_ABI: ${{ inputs.abi || 'arm64-v8a' }}
+          INPUT_MODE: ${{ inputs.build_mode || 'release' }}
         run: |
           set -euo pipefail
           case "$INPUT_ABI" in
@@ -158,7 +159,7 @@ jobs:
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: cupo-x-android-${{ inputs.abi }}-${{ inputs.build_mode }}
+          name: cupo-x-android-${{ inputs.abi || 'arm64-v8a' }}-${{ inputs.build_mode || 'release' }}
           path: dist/*
           retention-days: 14
           if-no-files-found: error
