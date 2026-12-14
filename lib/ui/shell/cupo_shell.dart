@@ -14,6 +14,7 @@ import '../pages/detail_page.dart';
 import '../pages/home_page.dart';
 import '../pages/library_page.dart';
 import '../pages/live_page.dart';
+import '../pages/pan_library_page.dart';
 import '../pages/player_page.dart';
 import '../pages/search_page.dart';
 import '../pages/settings_page.dart';
@@ -83,6 +84,12 @@ class _CupoShellState extends State<CupoShell> {
       label: '设置',
       icon: Icons.settings_outlined,
       activeIcon: Icons.settings_rounded,
+    ),
+    // 定制版：网盘媒体库（海报墙 / 文件管理），放在末尾避免打乱既有 tab 下标
+    _NavDestination(
+      label: '网盘',
+      icon: Icons.cloud_outlined,
+      activeIcon: Icons.cloud_rounded,
     ),
   ];
 
@@ -825,6 +832,10 @@ class _CupoShellState extends State<CupoShell> {
       ),
       SettingsPage(
         sourceManager: widget.sourceManager,
+      ),
+      PanLibraryPage(
+        sourceManager: widget.sourceManager,
+        onPlayVod: _playItemDirect,
       ),
     ];
 
