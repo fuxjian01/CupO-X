@@ -1,0 +1,142 @@
+name: Android APK (Manual Quick Build)
+
+# 手动触发的 Android 单平台构建入口。
+# 用途：只出 APK，不跑 Windows/macOS/iOS，5-10 分钟拿到可安装包。
+# 与 release.yml 的 build-android 不冲突：release.yml 只在打 v* tag 时跑，
+# 本文件是 workflow_dispatch 手动的轻量通道。
+#
+# 签名策略（与 android/app/build.gradle.kts 一致）：
+#   - 仓库配置了 ANDROID_KEYSTORE_B64 等 4 个 secrets → 用正式 keystore 签名
+#   - 未配置 → 自动回退 debug 签名，APK 仍可直接安装
+
+on:
+  workflow_dispatch:
+    inputs:
+      flutter_version:
+        description: 'Flutter version (empty = latest stable)'
+        required: false
+        default: '3.35.7'
+        type: string
+      abi:
+        description: 'Target ABI'
+        required: true
+        default: 'arm64-v8a'
+        type: choice
+        options:
+          - arm64-v8a
+          - armeabi-v7a
+          - both
+      build_mode:
+        description: 'Build mode'
+        required: true
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - debug
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: ${{ inputs.flutter_version }}
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Flutter doctor
+        run: flutter --version && flutter doctor -v
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis (non-blocking)
+        continue-on-error: true
+        run: flutter analyze
+
+      - name: Decode release keystore (when configured)
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ANDROID_KEYSTORE_B64:-}" ]; then
+            KS_PATH="${RUNNER_TEMP}/cupo-x-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > "$KS_PATH"
+            chmod 600 "$KS_PATH"
+            echo "ANDROID_KEYSTORE_PATH=${KS_PATH}" >> "$GITHUB_ENV"
+            echo "✅ release keystore loaded"
+          else
+            echo "⚠️ no keystore secret, falling back to debug signing"
+          fi
+
+      - name: Build APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          INPUT_ABI: ${{ inputs.abi }}
+          INPUT_MODE: ${{ inputs.build_mode }}
+        run: |
+          set -euo pipefail
+          case "$INPUT_ABI" in
+            arm64-v8a)   TARGETS="android-arm64" ;;
+            armeabi-v7a) TARGETS="android-arm" ;;
+            both)        TARGETS="android-arm64,android-arm" ;;
+            *) echo "unknown abi: $INPUT_ABI" >&2; exit 1 ;;
+          esac
+          MODE_FLAG="--release"
+          [ "$INPUT_MODE" = "debug" ] && MODE_FLAG="--debug"
+          echo "building: $MODE_FLAG --target-platform $TARGETS"
+          flutter build apk $MODE_FLAG --target-platform "$TARGETS"
+
+      - name: Collect APKs
+        run: |
+          set -euo pipefail
+          SRC="build/app/outputs/flutter-apk"
+          mkdir -p dist
+          VER="$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}')"
+          found=0
+          for f in "$SRC"/*.apk; do
+            [ -f "$f" ] || continue
+            base="$(basename "$f" .apk)"
+            cp "$f" "dist/CupO-X-${VER}-${base}.apk"
+            found=1
+          done
+          [ "$found" = "1" ] || { echo "no APK produced" >&2; ls -laR "$SRC" || true; exit 1; }
+          ls -lh dist/
+          sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
+
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/cupo-x-release.jks"
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cupo-x-android-${{ inputs.abi }}-${{ inputs.build_mode }}
+          path: dist/*
+          retention-days: 14
+          if-no-files-found: error

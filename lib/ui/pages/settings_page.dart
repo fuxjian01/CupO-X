@@ -11,6 +11,7 @@ import '../../core/cloud/quark_drive.dart';
 import '../../core/models/site_config.dart';
 import '../../core/player/player_aspect_mode.dart';
 import '../../core/sources/lan_push_server.dart';
+import '../../core/sources/pansou_engine.dart';
 import '../../core/sources/source_manager.dart';
 import '../../core/storage/storage_service.dart';
 import '../../core/update/update_service.dart';
@@ -39,6 +40,9 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   final TextEditingController _subUrlController = TextEditingController();
+  final TextEditingController _pansouController = TextEditingController();
+  bool _testingPanSou = false;
+  String _pansouStatus = '';
   final TextEditingController _tmdbController = TextEditingController();
   final FocusNode _settingsRootFocus = FocusNode(debugLabel: 'SettingsRoot');
 
@@ -58,6 +62,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (storage.isInitialized) {
       _subUrlController.text = storage.subscriptionUrl;
       _tmdbController.text = storage.tmdbToken;
+      _pansouController.text = storage.readRawString('cupox.pansou_sources');
       _loadAsyncStatuses();
     }
     widget.sourceManager.addListener(_onManagerChanged);
@@ -72,6 +77,7 @@ class _SettingsPageState extends State<SettingsPage> {
     widget.sourceManager.removeListener(_onManagerChanged);
     _settingsRootFocus.dispose();
     _subUrlController.dispose();
+    _pansouController.dispose();
     _tmdbController.dispose();
     super.dispose();
   }
@@ -438,6 +444,69 @@ class _SettingsPageState extends State<SettingsPage> {
       return '已保存 Cookie（点击刷新或重新绑定）';
     }
     return '未绑定 · 零 AppKey 扫码 / 粘贴 Cookie（SVIP 原画 + 普通号免限速 1080P）';
+  }
+
+  // ---------------------------------------------------------------------------
+  // 盘搜源（PanSou）
+  // ---------------------------------------------------------------------------
+
+  /// 解析输入框里的多行源地址为 [PanSouSource] 列表。
+  List<PanSouSource> _parsePansouSources(String raw) {
+    final out = <PanSouSource>[];
+    var idx = 0;
+    for (final line in raw.split(RegExp(r'[\r\n]+'))) {
+      final url = line.trim();
+      if (url.isEmpty || url.startsWith('#')) continue;
+      if (!url.startsWith('http://') && !url.startsWith('https://')) continue;
+      idx++;
+      out.add(
+        PanSouSource(
+          name: '源$idx',
+          baseUrl: url,
+        ),
+      );
+    }
+    return out;
+  }
+
+  Future<void> _savePansouSources() async {
+    final raw = _pansouController.text.trim();
+    final parsed = _parsePansouSources(raw);
+    if (raw.isNotEmpty && parsed.isEmpty) {
+      _toast('源地址要以 http:// 或 https:// 开头，每行一个');
+      return;
+    }
+    await widget.sourceManager.storage.writeRawString(
+      'cupox.pansou_sources',
+      raw,
+    );
+    _toast(parsed.isEmpty ? '已清空自定义源，将使用内置默认源' : '已保存 ${parsed.length} 个盘搜源');
+    if (mounted) setState(() => _pansouStatus = '');
+  }
+
+  Future<void> _testPanSou() async {
+    final parsed = _parsePansouSources(_pansouController.text);
+    final engine = PanSouEngine(
+      sources: parsed.isEmpty ? null : parsed,
+    );
+    setState(() {
+      _testingPanSou = true;
+      _pansouStatus = '正在测试…';
+    });
+    final lines = <String>[];
+    for (final src in engine.sources) {
+      final r = await engine.searchOn(src, '测试');
+      if (r.ok) {
+        lines.add('${src.baseUrl} · 可用 · ${r.hits.length} 条 · ${r.elapsedMs}ms');
+      } else {
+        lines.add('${src.baseUrl} · 失败 · ${r.error}');
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _testingPanSou = false;
+      _pansouStatus = lines.join('\n');
+    });
   }
 
   void _toast(String text) {
@@ -819,6 +888,107 @@ class _SettingsPageState extends State<SettingsPage> {
                             child: const Text('清理 /CupO_Temp'),
                           ),
                       ],
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // 2.5 盘搜源（PanSou）：搜索到网盘分享链接并直接转存入库
+              _SettingsSection(
+                title: '盘搜源（PanSou）',
+                subtitle: '按片名搜索全网夸克分享链接，一键转存到「我的库」对应目录',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CupoTvTextField(
+                      controller: _pansouController,
+                      decoration: const InputDecoration(
+                        hintText: '盘搜源地址，例如 https://so.252035.xyz（每行一个，按优先级回退）',
+                        prefixIcon: Icon(Icons.travel_explore_rounded),
+                      ),
+                      onSubmitted: (_) => _savePansouSources(),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _savePansouSources,
+                          icon: const Icon(Icons.save_rounded, size: 18),
+                          label: const Text('保存源'),
+                        ),
+                        const SizedBox(width: 10),
+                        OutlinedButton.icon(
+                          onPressed: _testingPanSou ? null : _testPanSou,
+                          icon: _testingPanSou
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.wifi_tethering_rounded,
+                                  size: 18),
+                          label: Text(_testingPanSou ? '测试中' : '测试连通'),
+                        ),
+                      ],
+                    ),
+                    if (_pansouStatus.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        _pansouStatus,
+                        style: const TextStyle(
+                          color: CupoColors.textSecondary,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // 2.6 自动入库与追剧
+              _SettingsSection(
+                title: '自动入库与追剧',
+                subtitle: '转存时按类型建目录，开启后每次启动自动检查订阅更新',
+                child: Column(
+                  children: [
+                    _TvSwitchTile(
+                      title: '转存时自动归类建目录',
+                      subtitle: '按 电影 / 电视剧 / 动漫 / 综艺 / 纪录片 建一级目录，剧名建二级目录',
+                      value: initialized
+                          ? storage.readRawBool(
+                              'cupox.auto_classify_on_save',
+                              fallback: true,
+                            )
+                          : true,
+                      onChanged: (v) async {
+                        await storage.writeRawBool(
+                          'cupox.auto_classify_on_save',
+                          v,
+                        );
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                    _TvSwitchTile(
+                      title: '启动时自动检查追剧更新',
+                      subtitle: '只转存比上次记录更新的集，不会重复入库',
+                      value: initialized
+                          ? storage.readRawBool(
+                              'cupox.subscribe_autocheck',
+                              fallback: true,
+                            )
+                          : true,
+                      onChanged: (v) async {
+                        await storage.writeRawBool(
+                          'cupox.subscribe_autocheck',
+                          v,
+                        );
+                        if (mounted) setState(() {});
+                      },
                     ),
                   ],
                 ),

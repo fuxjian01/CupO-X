@@ -4,6 +4,9 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    // Kotlin plugin must be applied explicitly: the Flutter Gradle Plugin does not
+    // bring it in, and `kotlin { }` / KotlinCompile types need it.
+    id("org.jetbrains.kotlin.android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -46,8 +49,8 @@ val hasReleaseSigning = releaseKeystoreFile != null &&
 
 android {
     namespace = "com.cupo.cupo_x"
-    compileSdk = 37
-    ndkVersion = flutter.ndkVersion
+    compileSdk = 36
+    ndkVersion = "30.0.16248370"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -100,9 +103,12 @@ android {
     }
 }
 
-kotlin {
+// Kotlin JVM target: with AGP 8.9 + Kotlin 2.1 the `kotlin { compilerOptions }`
+// block needs the Kotlin extension applied; use the tasks-based form instead,
+// which works regardless of extension availability.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 

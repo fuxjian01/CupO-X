@@ -84,29 +84,24 @@ Future<void> main() async {
   }
 }
 
+// Desktop-only window setup. Guarded so the mobile build never touches the
+// window_manager API surface (which differs between 0.5.x and 0.7.x).
 void _configureDesktopWindow({bool retryOnNull = false}) {
-  try {
-    final win = WindowManager.instance.getCurrent();
-    if (win == null) {
-      if (retryOnNull) {
-        Future<void>.delayed(
-          const Duration(milliseconds: 150),
-          () => _configureDesktopWindow(retryOnNull: false),
-        );
-      }
-      return;
+  if (kIsWeb || Platform.isAndroid || Platform.isIOS) return;
+  // window_manager 0.5.x 的 API 全是 Future，且没有 getCurrent()/toNative()。
+  // 桌面端配置失败不影响移动端，这里整体吞掉异常。
+  () async {
+    try {
+      final win = WindowManager.instance;
+      await win.ensureInitialized();
+      await win.setTitle('CupO-X');
+      await win.setMinimumSize(const Size(960, 620));
+      await win.setSize(const Size(1280, 780));
+      await win.center();
+    } catch (_) {
+      // Ignore if the platform channel is unavailable.
     }
-    win.title = 'CupO-X';
-    win.minimumSize = const Size(960, 620).toNative();
-    win.setSize(const Size(1280, 780).toNative(), false);
-    win.setTitleBarColors(
-      CupoColors.canvas.toNative(),
-      CupoColors.textPrimary.toNative(),
-    );
-    win.center();
-  } catch (_) {
-    // Gracefully skip if window handle is not yet attached.
-  }
+  }();
 }
 
 class CupoXApp extends StatelessWidget {

@@ -410,6 +410,28 @@ class StorageService {
   // Cloud Drive Credentials & Scraper / Player Settings
   // ---------------------------------------------------------------------------
 
+  /// 通用字符串读取（供追剧订阅、盘搜源等扩展功能使用）。
+  /// 键不存在时返回空串。
+  String readRawString(String key) {
+    if (_prefs == null) return '';
+    return _prefs!.getString(key) ?? '';
+  }
+
+  /// 通用字符串写入。
+  Future<void> writeRawString(String key, String value) async {
+    await _requirePrefs.setString(key, value);
+  }
+
+  /// 通用布尔读取，缺省 [fallback]。
+  bool readRawBool(String key, {bool fallback = false}) {
+    if (_prefs == null) return fallback;
+    return _prefs!.getBool(key) ?? fallback;
+  }
+
+  Future<void> writeRawBool(String key, bool value) async {
+    await _requirePrefs.setBool(key, value);
+  }
+
   String get quarkCookie => _requirePrefs.getString(_kQuarkCookie) ?? '';
 
   Future<void> setQuarkCookie(String cookie) async {

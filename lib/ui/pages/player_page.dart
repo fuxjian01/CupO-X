@@ -889,10 +889,10 @@ class _PlayerPageState extends State<PlayerPage> {
   void _syncDesktopFullscreenState() {
     if (!_isDesktop) return;
     try {
-      final win = WindowManager.instance.getCurrent();
-      if (win != null) {
-        _isDesktopFullscreen = win.isFullScreen;
-      }
+      final win = WindowManager.instance;
+      win.isFullScreen().then((v) {
+        if (mounted) setState(() => _isDesktopFullscreen = v);
+      }).catchError((_) {});
     } catch (_) {
       // Ignore if running in headless test environment.
     }
@@ -901,12 +901,14 @@ class _PlayerPageState extends State<PlayerPage> {
   void _toggleDesktopFullscreen() {
     if (!_isDesktop) return;
     try {
-      final win = WindowManager.instance.getCurrent();
-      if (win == null) return;
-      final next = !win.isFullScreen;
-      win.isFullScreen = next;
-      if (next) _enteredDesktopFullscreen = true;
-      setState(() => _isDesktopFullscreen = next);
+      final win = WindowManager.instance;
+      win.isFullScreen().then((cur) async {
+        final next = !cur;
+        await win.setFullScreen(next);
+        if (!mounted) return;
+        if (next) _enteredDesktopFullscreen = true;
+        setState(() => _isDesktopFullscreen = next);
+      }).catchError((_) {});
     } catch (_) {
       // Ignore window manager errors.
     }
@@ -943,10 +945,10 @@ class _PlayerPageState extends State<PlayerPage> {
     }
     if (_isDesktop && _enteredDesktopFullscreen) {
       try {
-        final win = WindowManager.instance.getCurrent();
-        if (win != null && win.isFullScreen) {
-          win.isFullScreen = false;
-        }
+        final win = WindowManager.instance;
+        win.isFullScreen().then((v) {
+          if (v) unawaited(win.setFullScreen(false));
+        }).catchError((_) {});
       } catch (_) {
         // Ignore on exit.
       }
