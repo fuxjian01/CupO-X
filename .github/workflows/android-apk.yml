@@ -46,7 +46,8 @@ permissions:
   contents: read
 
 env:
-  FLUTTER_VERSION: ${{ inputs.flutter_version }}
+  # push 触发时 inputs 为空，固定到项目适配的 3.35.7（新 stable 要求 Gradle 9.3.1）
+  FLUTTER_VERSION: ${{ inputs.flutter_version || '3.35.7' }}
 
 jobs:
   build-android:
