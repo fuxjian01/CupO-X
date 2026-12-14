@@ -10,6 +10,13 @@ name: Android APK (Manual Quick Build)
 #   - 未配置 → 自动回退 debug 签名，APK 仍可直接安装
 
 on:
+  # push 到 main 且改动涉及源码/本文件时自动出包，省得每次去网页点
+  push:
+    branches: [ main ]
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
     inputs:
       flutter_version:
