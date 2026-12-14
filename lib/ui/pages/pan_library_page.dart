@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/cloud/quark_file_ops.dart';
 import '../../core/models/vod_item.dart';
-import '../../core/settings/custom_prefs.dart';
 import '../../core/sources/source_manager.dart';
 import '../theme/cupo_theme.dart';
 
@@ -26,7 +25,6 @@ class PanLibraryPage extends StatefulWidget {
 }
 
 class _PanLibraryPageState extends State<PanLibraryPage> {
-  final CustomPrefs _prefs = CustomPrefs();
 
   QuarkFileOps? _ops;
   List<QuarkFileRef> _files = const [];
