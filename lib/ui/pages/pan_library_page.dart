@@ -390,7 +390,7 @@ class _PanLibraryPageState extends State<PanLibraryPage> {
                         'Referer': 'https://m.douban.com/',
                         'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)',
                       },
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     )
                   else
                     const Center(
